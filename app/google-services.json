@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "381764004359",
+    "project_id": "computer-lab-maintenance",
+    "storage_bucket": "computer-lab-maintenance.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:381764004359:android:cf0ac799f33d61cf5518a2",
+        "android_client_info": {
+          "package_name": "com.example.test"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDK8dW_VEIBAxJg7kZlV1LhiBYxjOTMbqg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
