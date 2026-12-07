@@ -2,10 +2,12 @@ package com.example.test.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xDFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
-
-val Purple40 = Color(0xDF6650a4)
-val PurpleGrey40 = Color(0xDF625b71)
-val Pink40 = Color(0xFF7D5260)
+// CLMS Official Design Identity Palette (Navy Blue & Royal Blue)
+val ClmsNavyBlue = Color(0xFF142B4A)       // Primary colour (Top bars, headers, branding)
+val ClmsRoyalBlue = Color(0xFF2563EB)      // Secondary / Action colour (Buttons, active states, highlights)
+val ClmsBlueLight = Color(0xFFEFF6FF)      // Light blue tint
+val ClmsBackground = Color(0xFFF4F7FB)     // Page background (Light grey)
+val ClmsCardWhite = Color(0xFFFFFFFF)      // Cards surface (White)
+val ClmsTextDark = Color(0xFF1E293B)       // Main text (Dark)
+val ClmsTextGrey = Color(0xFF64748B)       // Secondary text (Grey)
+val ClmsAccentBlue = Color(0xFF38BDF8)     // Accent cyan/blue highlight

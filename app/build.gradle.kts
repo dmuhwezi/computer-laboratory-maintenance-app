@@ -59,6 +59,10 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
+    implementation("com.google.firebase:firebase-storage")
+
+    // Image Loading (Coil for Jetpack Compose AsyncImage)
+    implementation("io.coil-kt:coil-compose:2.6.0")
 
     // Tests
     testImplementation(libs.junit)

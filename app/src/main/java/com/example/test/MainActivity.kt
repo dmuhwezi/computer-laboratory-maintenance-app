@@ -1,32 +1,61 @@
 package com.example.test
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import java.io.OutputStreamWriter
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Report
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -51,11 +80,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,6 +95,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.painterResource
 import com.google.firebase.FirebaseException
 import com.google.firebase.FirebaseApp
@@ -119,6 +151,10 @@ class MainActivity : ComponentActivity() {
                             onAddEquipment = { currentScreen = "addEquipment" },
                             onLinkPhone = { currentScreen = "linkPhone" },
                             onManageUsers = { currentScreen = "userManagement" },
+                            onViewReports = { currentScreen = "reports" },
+                            onOpenNotes = { currentScreen = "notes" },
+                            onOpenLabs = { currentScreen = "labs" },
+                            onOpenNotifications = { currentScreen = "notifications" },
                             onSignOut = { signOutToLogin() }
                         )
                     } else {
@@ -131,6 +167,8 @@ class MainActivity : ComponentActivity() {
                         LabAttendantDashboardScreen(
                             onReportFault = { currentScreen = "report" },
                             onLinkPhone = { currentScreen = "linkPhone" },
+                            onOpenNotes = { currentScreen = "notes" },
+                            onOpenNotifications = { currentScreen = "notifications" },
                             onSignOut = { signOutToLogin() }
                         )
                     } else {
@@ -142,11 +180,25 @@ class MainActivity : ComponentActivity() {
                     if (currentRole.equals("Technician", ignoreCase = true)) {
                         TechnicianDashboardScreen(
                             onLinkPhone = { currentScreen = "linkPhone" },
+                            onOpenNotes = { currentScreen = "notes" },
+                            onOpenNotifications = { currentScreen = "notifications" },
                             onSignOut = { signOutToLogin() }
                         )
                     } else {
                         AccessDeniedScreen(onSignOut = { signOutToLogin() })
                     }
+                }
+
+                "notes" -> {
+                    NotesDashboardScreen(onBack = { returnToRoleDashboard() })
+                }
+
+                "labs" -> {
+                    LabsManagementScreen(onBack = { returnToRoleDashboard() })
+                }
+
+                "notifications" -> {
+                    NotificationsScreen(onBack = { returnToRoleDashboard() })
                 }
 
                 "userManagement" -> {
@@ -172,6 +224,14 @@ class MainActivity : ComponentActivity() {
                 "addEquipment" -> {
                     if (currentRole.equals("Administrator", ignoreCase = true)) {
                         AddEquipmentScreen(onBack = { returnToRoleDashboard() })
+                    } else {
+                        AccessDeniedScreen(onSignOut = { signOutToLogin() })
+                    }
+                }
+
+                "reports" -> {
+                    if (currentRole.equals("Administrator", ignoreCase = true)) {
+                        AdminReportsScreen(onBack = { returnToRoleDashboard() })
                     } else {
                         AccessDeniedScreen(onSignOut = { signOutToLogin() })
                     }
@@ -450,9 +510,16 @@ fun LoginScreen(
                     }
                 },
 
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
 
-                enabled = !isLoading
+                enabled = !isLoading,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF2563EB),
+                    contentColor = Color.White
+                ),
+                shape = RoundedCornerShape(12.dp)
             ) {
 
                 if (isLoading) {
@@ -461,7 +528,7 @@ fun LoginScreen(
 
                 } else {
 
-                    Text("LOGIN")
+                    Text("LOGIN", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
             }
 
@@ -533,70 +600,422 @@ fun AccessDeniedScreen(onSignOut: () -> Unit) {
 // LAB ATTENDANT DASHBOARD
 // --------------------------------------------------
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LabAttendantDashboardScreen(
     onReportFault: () -> Unit,
     onLinkPhone: () -> Unit,
+    onOpenNotes: () -> Unit,
+    onOpenNotifications: () -> Unit,
     onSignOut: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .background(Color(0xFFF5F7FA))
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(
-            text = "CLMS",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = "Lab Attendant Dashboard",
-            style = MaterialTheme.typography.titleMedium
-        )
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+    val auth = remember { FirebaseAuth.getInstance() }
+    val db = remember { FirebaseFirestore.getInstance() }
+    val currentUser = auth.currentUser
+
+    var userProfile by remember { mutableStateOf<ClmsUserProfile?>(null) }
+    var reports by remember { mutableStateOf<List<FaultReport>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedTab by remember { mutableStateOf("All") }
+    var selectedReportForDetail by remember { mutableStateOf<FaultReport?>(null) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    var unreadCount by remember { mutableStateOf(0) }
+
+    DisposableEffect(currentUser?.uid) {
+        val uid = currentUser?.uid
+        var reg: com.google.firebase.firestore.ListenerRegistration? = null
+        if (uid != null) {
+            reg = db.collection("notifications")
+                .whereEqualTo("recipientUid", uid)
+                .whereEqualTo("isRead", false)
+                .addSnapshotListener { snap, _ ->
+                    if (snap != null) {
+                        unreadCount = snap.size()
+                    }
+                }
+        }
+        onDispose { reg?.remove() }
+    }
+
+    // Fetch Attendant User Profile
+    LaunchedEffect(currentUser?.uid) {
+        val uid = currentUser?.uid
+        if (uid != null) {
+            db.collection("users").document(uid).get()
+                .addOnSuccessListener { doc ->
+                    if (doc.exists()) {
+                        userProfile = ClmsUserProfile(
+                            uid = doc.id,
+                            fullName = doc.getString("fullName") ?: "",
+                            email = doc.getString("email") ?: currentUser.email ?: "",
+                            phoneNumber = doc.getString("phoneNumber") ?: "",
+                            role = doc.getString("role") ?: "Lab Attendant"
+                        )
+                    }
+                }
+        }
+    }
+
+    // Real-time Snapshot Listener for Fault Reports
+    DisposableEffect(Unit) {
+        val listener = db.collection("fault_reports")
+            .addSnapshotListener { snapshot, error ->
+                if (snapshot != null) {
+                    val list = snapshot.documents.map { doc -> FaultReport.fromDocument(doc) }
+                        .sortedByDescending { it.reportedDate }
+                    reports = list
+                }
+                isLoading = false
+            }
+        onDispose { listener.remove() }
+    }
+
+    val attendantUid = currentUser?.uid ?: ""
+    val attendantReports = reports.filter {
+        attendantUid.isBlank() || it.reportedByUid == attendantUid || it.reportedByEmail.equals(currentUser?.email, ignoreCase = true)
+    }
+
+    val displayReportsList = if (attendantReports.isNotEmpty()) attendantReports else reports
+
+    val filteredReports = displayReportsList.filter { r ->
+        val matchesSearch = r.computerLabel.contains(searchQuery, ignoreCase = true) ||
+                r.lab.contains(searchQuery, ignoreCase = true) ||
+                r.description.contains(searchQuery, ignoreCase = true) ||
+                r.problemType.contains(searchQuery, ignoreCase = true)
+
+        val matchesTab = when (selectedTab) {
+            "Pending" -> r.status == FaultReportStatus.PENDING_ASSIGNMENT
+            "In Progress" -> r.status == FaultReportStatus.IN_PROGRESS || r.status == FaultReportStatus.ASSIGNED || r.status == FaultReportStatus.PENDING_PARTS
+            "Completed" -> r.status == FaultReportStatus.COMPLETED
+            else -> true
+        }
+
+        matchesSearch && matchesTab
+    }
+
+    val totalCount = displayReportsList.size
+    val pendingCount = displayReportsList.count { it.status == FaultReportStatus.PENDING_ASSIGNMENT }
+    val inProgressCount = displayReportsList.count { it.status == FaultReportStatus.IN_PROGRESS || it.status == FaultReportStatus.ASSIGNED || it.status == FaultReportStatus.PENDING_PARTS }
+    val completedCount = displayReportsList.count { it.status == FaultReportStatus.COMPLETED }
+
+    Scaffold(
+        bottomBar = {
+            ClmsBottomNavBar(
+                currentRole = "Lab Attendant",
+                currentTab = "Home",
+                onTabSelected = { tab ->
+                    when (tab) {
+                        "Home" -> {}
+                        "Equipment" -> onReportFault()
+                        "Report" -> onReportFault()
+                        "Notifications" -> onOpenNotifications()
+                        "Profile" -> onLinkPhone()
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFFF4F7FB))
+                .padding(innerPadding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Text(
-                    text = "Welcome, Lab Attendant",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text("Use this dashboard to report faulty computers and equipment in your laboratory.")
+        // TOP APP BAR WITH MENU
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(imageVector = Icons.Filled.Menu, contentDescription = "Menu")
+                    }
+
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("My Notes & Vault") },
+                            leadingIcon = { Icon(Icons.Filled.Description, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                onOpenNotes()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Setup Recovery Phone") },
+                            leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                onLinkPhone()
+                            }
+                        )
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text("Log Out", color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = { Icon(Icons.Filled.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                            onClick = {
+                                menuExpanded = false
+                                onSignOut()
+                            }
+                        )
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "CLMS",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Laboratory Attendant Dashboard",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+
+                Box {
+                    IconButton(onClick = onOpenNotifications) {
+                        BadgedBox(
+                            badge = {
+                                if (unreadCount > 0) {
+                                    Badge {
+                                        Text(
+                                            text = "$unreadCount",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.sp,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Notifications,
+                                contentDescription = "Notifications",
+                                tint = Color(0xFF142B4A),
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
-        Button(
-            onClick = onReportFault,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("REPORT FAULTY EQUIPMENT")
+
+        // WELCOME HEADER CARD
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF142B4A)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Text(
+                        text = "CLMS Laboratory Attendant",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color(0xFF38BDF8),
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Welcome, ${userProfile?.fullName?.ifBlank { "Attendant" } ?: "Lab Attendant"} 👋",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Report equipment faults, track maintenance progress, and view technician updates.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFFE8F5E9)
+                    )
+                }
+            }
         }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Your responsibilities", fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "• Report equipment faults clearly.\n" +
-                            "• Include the computer or asset number.\n" +
-                            "• Wait for the technician to handle the repair."
+
+        // METRICS STATS CARDS
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                DashboardStatCard(
+                    title = "Total Reported",
+                    value = "$totalCount",
+                    icon = Icons.Filled.Report,
+                    containerColor = Color(0xFFEFF6FF), // Soft Blue
+                    modifier = Modifier.weight(1f)
+                )
+                DashboardStatCard(
+                    title = "Pending Assign",
+                    value = "$pendingCount",
+                    icon = Icons.Filled.Schedule,
+                    containerColor = Color(0xFFFEFCE8), // Soft Amber
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
-        TextButton(onClick = onLinkPhone, modifier = Modifier.fillMaxWidth()) {
-            Text("Set up recovery phone")
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                DashboardStatCard(
+                    title = "Under Repair",
+                    value = "$inProgressCount",
+                    icon = Icons.Filled.Build,
+                    containerColor = Color(0xFFF5F3FF), // Soft Purple
+                    modifier = Modifier.weight(1f)
+                )
+                DashboardStatCard(
+                    title = "Completed",
+                    value = "$completedCount",
+                    icon = Icons.Filled.CheckCircle,
+                    containerColor = Color(0xFFF4F7FB), // Soft Green
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
-        TextButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
-            Text("LOG OUT")
+
+        // PRIMARY ACTION BUTTON
+        item {
+            Button(
+                onClick = onReportFault,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF2563EB), // Forest Green
+                    contentColor = Color(0xFFEFF6FF)    // Soft Lime Light
+                )
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = null, tint = Color(0xFFEFF6FF))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "REPORT FAULTY EQUIPMENT",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = Color(0xFFEFF6FF)
+                )
+            }
         }
+
+        // SEARCH & TABS
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    label = { Text("Search Equipment, Lab or Problem...") },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Filled.Close, contentDescription = "Clear")
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("All", "Pending", "In Progress", "Completed").forEach { tab ->
+                        FilterChip(
+                            selected = (selectedTab == tab),
+                            onClick = { selectedTab = tab },
+                            label = { Text(tab, fontSize = 12.sp) }
+                        )
+                    }
+                }
+            }
+        }
+
+        // REPORTS FEED TITLE
+        item {
+            Text(
+                text = "Reported Equipment & Status",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        // LIST OF REPORTS
+        if (isLoading) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+        } else if (filteredReports.isEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            tint = Color.Gray,
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "No Fault Reports Found",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = if (searchQuery.isNotEmpty()) "Try a different search query." else "Click 'Report Faulty Equipment' above to log a new fault.",
+                            color = Color.Gray,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
+        } else {
+            items(filteredReports.size) { index ->
+                val report = filteredReports[index]
+                FaultReportItemCard(
+                    report = report,
+                    isTechnicianView = false,
+                    onViewDetails = { selectedReportForDetail = report }
+                )
+            }
+        }
+    }
+  }
+
+    // DETAIL DIALOG
+    selectedReportForDetail?.let { report ->
+        ReportDetailDialog(
+            report = report,
+            onDismiss = { selectedReportForDetail = null }
+        )
     }
 }
 
@@ -605,59 +1024,472 @@ fun LabAttendantDashboardScreen(
 // TECHNICIAN DASHBOARD
 // --------------------------------------------------
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TechnicianDashboardScreen(
     onLinkPhone: () -> Unit,
+    onOpenNotes: () -> Unit,
+    onOpenNotifications: () -> Unit,
     onSignOut: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .background(Color(0xFFF5F7FA))
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text(
-            text = "CLMS",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = "Technician Dashboard",
-            style = MaterialTheme.typography.titleMedium
-        )
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+    val auth = remember { FirebaseAuth.getInstance() }
+    val db = remember { FirebaseFirestore.getInstance() }
+    val currentUser = auth.currentUser
+
+    var userProfile by remember { mutableStateOf<ClmsUserProfile?>(null) }
+    var reports by remember { mutableStateOf<List<FaultReport>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedFilter by remember { mutableStateOf("My Assigned") }
+    var selectedReportForWork by remember { mutableStateOf<FaultReport?>(null) }
+    var selectedReportForDetail by remember { mutableStateOf<FaultReport?>(null) }
+    var statusMessage by remember { mutableStateOf("") }
+    var isSuccessMessage by remember { mutableStateOf(true) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    var unreadCount by remember { mutableStateOf(0) }
+
+    DisposableEffect(currentUser?.uid) {
+        val uid = currentUser?.uid
+        var reg: com.google.firebase.firestore.ListenerRegistration? = null
+        if (uid != null) {
+            reg = db.collection("notifications")
+                .whereEqualTo("recipientUid", uid)
+                .whereEqualTo("isRead", false)
+                .addSnapshotListener { snap, _ ->
+                    if (snap != null) {
+                        unreadCount = snap.size()
+                    }
+                }
+        }
+        onDispose { reg?.remove() }
+    }
+
+    // Fetch Technician User Profile
+    LaunchedEffect(currentUser?.uid) {
+        val uid = currentUser?.uid
+        if (uid != null) {
+            db.collection("users").document(uid).get()
+                .addOnSuccessListener { doc ->
+                    if (doc.exists()) {
+                        userProfile = ClmsUserProfile(
+                            uid = doc.id,
+                            fullName = doc.getString("fullName") ?: "",
+                            email = doc.getString("email") ?: currentUser.email ?: "",
+                            phoneNumber = doc.getString("phoneNumber") ?: "",
+                            role = doc.getString("role") ?: "Technician"
+                        )
+                    }
+                }
+        }
+    }
+
+    // Snapshot Listener for Fault Reports
+    DisposableEffect(Unit) {
+        val listener = db.collection("fault_reports")
+            .addSnapshotListener { snapshot, error ->
+                if (snapshot != null) {
+                    val list = snapshot.documents.map { doc -> FaultReport.fromDocument(doc) }
+                        .sortedByDescending { it.reportedDate }
+                    reports = list
+                }
+                isLoading = false
+            }
+        onDispose { listener.remove() }
+    }
+
+    val techUid = currentUser?.uid ?: ""
+    val techName = userProfile?.fullName ?: ""
+
+    val myAssignedReports = reports.filter { report ->
+        (techUid.isNotBlank() && report.assignedTechnicianUid == techUid) ||
+                (techName.isNotBlank() && report.assignedTechnicianName.equals(techName, ignoreCase = true)) ||
+                report.status == FaultReportStatus.ASSIGNED ||
+                report.status == FaultReportStatus.IN_PROGRESS ||
+                report.status == FaultReportStatus.PENDING_PARTS
+    }
+
+    val displayReports = if (selectedFilter == "All Tasks") reports else (if (myAssignedReports.isNotEmpty()) myAssignedReports else reports)
+
+    val filteredReports = displayReports.filter { report ->
+        val matchesSearch = report.computerLabel.contains(searchQuery, ignoreCase = true) ||
+                report.lab.contains(searchQuery, ignoreCase = true) ||
+                report.description.contains(searchQuery, ignoreCase = true) ||
+                report.problemType.contains(searchQuery, ignoreCase = true) ||
+                report.problemIdentified.contains(searchQuery, ignoreCase = true) ||
+                report.partsFixed.contains(searchQuery, ignoreCase = true)
+
+        val matchesTab = when (selectedFilter) {
+            "In Progress" -> report.status == FaultReportStatus.IN_PROGRESS || report.status == FaultReportStatus.ASSIGNED
+            "Pending Parts" -> report.status == FaultReportStatus.PENDING_PARTS
+            "Completed" -> report.status == FaultReportStatus.COMPLETED
+            else -> true
+        }
+
+        matchesSearch && matchesTab
+    }
+
+    val assignedCount = myAssignedReports.size
+    val activeCount = myAssignedReports.count { it.status == FaultReportStatus.IN_PROGRESS || it.status == FaultReportStatus.ASSIGNED }
+    val pendingPartsCount = myAssignedReports.count { it.status == FaultReportStatus.PENDING_PARTS }
+    val completedCount = myAssignedReports.count { it.status == FaultReportStatus.COMPLETED }
+
+    Scaffold(
+        bottomBar = {
+            ClmsBottomNavBar(
+                currentRole = "Technician",
+                currentTab = "Home",
+                onTabSelected = { tab ->
+                    when (tab) {
+                        "Home" -> {}
+                        "Tasks" -> {}
+                        "Repairs" -> {}
+                        "Notifications" -> onOpenNotifications()
+                        "Profile" -> onLinkPhone()
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFFF4F7FB))
+                .padding(innerPadding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Text(
-                    text = "Welcome, Technician",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+        // TOP APP BAR WITH MENU
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(imageVector = Icons.Filled.Menu, contentDescription = "Menu")
+                    }
+
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("My Notes & Vault") },
+                            leadingIcon = { Icon(Icons.Filled.Description, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                onOpenNotes()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Setup Recovery Phone") },
+                            leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                onLinkPhone()
+                            }
+                        )
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text("Log Out", color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = { Icon(Icons.Filled.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                            onClick = {
+                                menuExpanded = false
+                                onSignOut()
+                            }
+                        )
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "CLMS",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Technician Workspace",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+
+                Box {
+                    IconButton(onClick = onOpenNotifications) {
+                        BadgedBox(
+                            badge = {
+                                if (unreadCount > 0) {
+                                    Badge {
+                                        Text(
+                                            text = "$unreadCount",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.sp,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Notifications,
+                                contentDescription = "Notifications",
+                                tint = Color(0xFF142B4A),
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // WELCOME HEADER CARD
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF142B4A)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Text(
+                        text = "CLMS Technician Workspace",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color(0xFF38BDF8),
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Welcome, ${userProfile?.fullName?.ifBlank { "Technician" } ?: "Technician"} 🛠️",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "View assigned equipment repair tasks, log identified problems, parts fixed/replaced, descriptions, and mark completed.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFFE8F5E9)
+                    )
+                }
+            }
+        }
+
+        // METRICS STAT CARDS
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                DashboardStatCard(
+                    title = "Assigned Tasks",
+                    value = "$assignedCount",
+                    icon = Icons.Filled.Build,
+                    containerColor = Color(0xFFEFF6FF), // Soft Blue
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text("This area is reserved for your assigned maintenance tasks and repair updates.")
+                DashboardStatCard(
+                    title = "In Progress",
+                    value = "$activeCount",
+                    icon = Icons.Filled.Schedule,
+                    containerColor = Color(0xFFF5F3FF), // Soft Purple
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Repair tasks", fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(6.dp))
-                Text("The repair-task list and repair-completion form will be connected to Firestore in the next stage. No tasks are loaded yet.")
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                DashboardStatCard(
+                    title = "Pending Parts",
+                    value = "$pendingPartsCount",
+                    icon = Icons.Filled.Category,
+                    containerColor = Color(0xFFFEFCE8), // Soft Amber
+                    modifier = Modifier.weight(1f)
+                )
+                DashboardStatCard(
+                    title = "Completed",
+                    value = "$completedCount",
+                    icon = Icons.Filled.CheckCircle,
+                    containerColor = Color(0xFFF4F7FB), // Soft Green
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
-        TextButton(onClick = onLinkPhone, modifier = Modifier.fillMaxWidth()) {
-            Text("Set up recovery phone")
+
+        if (statusMessage.isNotBlank()) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSuccessMessage) Color(0xFFEFF6FF) else Color(0xFFFEE2E2),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = if (isSuccessMessage) Icons.Filled.CheckCircle else Icons.Filled.Warning,
+                            contentDescription = null,
+                            tint = if (isSuccessMessage) Color(0xFF15803D) else Color(0xFFB91C1C)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = statusMessage,
+                            color = if (isSuccessMessage) Color(0xFF166534) else Color(0xFF991B1B),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
         }
-        TextButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
-            Text("LOG OUT")
+
+        // SEARCH & FILTER TABS
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    label = { Text("Search Task, Computer Label or Problem...") },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Filled.Close, contentDescription = "Clear")
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("My Assigned", "In Progress", "Pending Parts", "Completed", "All Tasks").forEach { filter ->
+                        FilterChip(
+                            selected = (selectedFilter == filter),
+                            onClick = { selectedFilter = filter },
+                            label = { Text(filter, fontSize = 12.sp) }
+                        )
+                    }
+                }
+            }
         }
+
+        item {
+            Text(
+                text = "Assigned Maintenance Tasks",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        if (isLoading) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+        } else if (filteredReports.isEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Build,
+                            contentDescription = null,
+                            tint = Color.Gray,
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "No Maintenance Tasks Assigned",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = if (searchQuery.isNotEmpty()) "Try adjusting your search criteria." else "Tasks assigned to you by the administrator will appear here.",
+                            color = Color.Gray,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
+        } else {
+            items(filteredReports.size) { index ->
+                val report = filteredReports[index]
+                FaultReportItemCard(
+                    report = report,
+                    isTechnicianView = true,
+                    onWorkOnReport = { selectedReportForWork = report },
+                    onViewDetails = { selectedReportForDetail = report }
+                )
+            }
+        }
+    }
+  }
+
+    // TECHNICIAN WORK DIALOG
+    selectedReportForWork?.let { report ->
+        TechnicianWorkDialog(
+            report = report,
+            onDismiss = { selectedReportForWork = null },
+            onSubmitUpdate = { problemIdentified, partsFixed, computerLabel, repairNotes, completionDate, selectedStatus, repairPhotoUrls ->
+                val updateMap = hashMapOf<String, Any>(
+                    "computerLabel" to computerLabel.trim(),
+                    "problemIdentified" to problemIdentified.trim(),
+                    "partsFixed" to partsFixed.trim(),
+                    "repairNotes" to repairNotes.trim(),
+                    "status" to selectedStatus,
+                    "updatedDate" to FaultReportStatus.getCurrentFormattedDate(),
+                    "repairPhotoUrls" to repairPhotoUrls
+                )
+
+                if (completionDate.isNotBlank()) {
+                    updateMap["completionDate"] = completionDate.trim()
+                } else if (selectedStatus == FaultReportStatus.COMPLETED) {
+                    updateMap["completionDate"] = FaultReportStatus.getCurrentFormattedDate()
+                }
+
+                db.collection("fault_reports").document(report.id)
+                    .update(updateMap)
+                    .addOnSuccessListener {
+                        selectedReportForWork = null
+                        statusMessage = "Repair log for ${computerLabel.trim()} updated successfully!"
+                        isSuccessMessage = true
+                    }
+                    .addOnFailureListener { err ->
+                        statusMessage = "Failed to update repair log: ${err.localizedMessage}"
+                        isSuccessMessage = false
+                    }
+            }
+        )
+    }
+
+    // DETAIL DIALOG
+    selectedReportForDetail?.let { report ->
+        ReportDetailDialog(
+            report = report,
+            onDismiss = { selectedReportForDetail = null }
+        )
     }
 }
 
@@ -879,485 +1711,482 @@ fun DashboardScreen(
     onAddEquipment: () -> Unit,
     onLinkPhone: () -> Unit,
     onManageUsers: () -> Unit,
+    onViewReports: () -> Unit,
+    onOpenNotes: () -> Unit,
+    onOpenLabs: () -> Unit,
+    onOpenNotifications: () -> Unit,
     onSignOut: () -> Unit
 ) {
+    val db = remember { FirebaseFirestore.getInstance() }
+    var faultReports by remember { mutableStateOf<List<FaultReport>>(emptyList()) }
+    var technicians by remember { mutableStateOf<List<ClmsUserProfile>>(emptyList()) }
+    var selectedReportForAssign by remember { mutableStateOf<FaultReport?>(null) }
+    var selectedReportForDetail by remember { mutableStateOf<FaultReport?>(null) }
+    var assignStatusMessage by remember { mutableStateOf("") }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFFF5F7FA)),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    var notificationsExpanded by remember { mutableStateOf(false) }
 
-        // --------------------------------------------------
+    // Real-time listener for fault reports
+    DisposableEffect(Unit) {
+        val listener = db.collection("fault_reports")
+            .addSnapshotListener { snapshot, _ ->
+                if (snapshot != null) {
+                    faultReports = snapshot.documents.map { doc -> FaultReport.fromDocument(doc) }
+                        .sortedByDescending { it.reportedDate }
+                }
+            }
+        onDispose { listener.remove() }
+    }
+
+    // Load registered technicians
+    LaunchedEffect(Unit) {
+        db.collection("users").get()
+            .addOnSuccessListener { result ->
+                technicians = result.documents.mapNotNull { doc ->
+                    val role = doc.getString("role") ?: ""
+                    if (role.equals("Technician", ignoreCase = true)) {
+                        ClmsUserProfile(
+                            uid = doc.id,
+                            fullName = doc.getString("fullName") ?: "",
+                            email = doc.getString("email") ?: "",
+                            phoneNumber = doc.getString("phoneNumber") ?: "",
+                            role = "Technician"
+                        )
+                    } else null
+                }
+            }
+    }
+
+    val auth = remember { FirebaseAuth.getInstance() }
+    val currentUser = auth.currentUser
+    var unreadCount by remember { mutableStateOf(0) }
+    DisposableEffect(currentUser?.uid) {
+        val uid = currentUser?.uid
+        var reg: com.google.firebase.firestore.ListenerRegistration? = null
+        if (uid != null) {
+            reg = db.collection("notifications")
+                .whereEqualTo("recipientUid", uid)
+                .whereEqualTo("isRead", false)
+                .addSnapshotListener { snap, _ ->
+                    if (snap != null) {
+                        unreadCount = snap.size()
+                    }
+                }
+        }
+        onDispose { reg?.remove() }
+    }
+
+    val pendingCount = faultReports.count { it.status == FaultReportStatus.PENDING_ASSIGNMENT }
+    val inProgressCount = faultReports.count { it.status == FaultReportStatus.IN_PROGRESS || it.status == FaultReportStatus.ASSIGNED }
+    val completedCount = faultReports.count { it.status == FaultReportStatus.COMPLETED }
+
+    Scaffold(
+        bottomBar = {
+            ClmsBottomNavBar(
+                currentRole = "Administrator",
+                currentTab = "Home",
+                onTabSelected = { tab ->
+                    when (tab) {
+                        "Home" -> {}
+                        "Labs" -> onOpenLabs()
+                        "Equipment" -> onAddEquipment()
+                        "Users" -> onManageUsers()
+                        "More" -> onOpenNotes()
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFFF4F7FB))
+                .padding(innerPadding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
         // TOP HEADER
-        // --------------------------------------------------
-
         item {
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-
-                IconButton(
-                    onClick = {
-                        // Menu will be added later
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(imageVector = Icons.Filled.Menu, contentDescription = "Menu")
                     }
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Menu,
-                        contentDescription = "Menu"
-                    )
+
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Dashboard Overview") },
+                            leadingIcon = { Icon(Icons.Filled.Computer, contentDescription = null) },
+                            onClick = { menuExpanded = false }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Add Equipment") },
+                            leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                onAddEquipment()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Report Faulty Equipment") },
+                            leadingIcon = { Icon(Icons.Filled.Warning, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                onReportFault()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("User Management") },
+                            leadingIcon = { Icon(Icons.Filled.Group, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                onManageUsers()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("My Notes & Vault") },
+                            leadingIcon = { Icon(Icons.Filled.Description, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                onOpenNotes()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Setup Recovery Phone") },
+                            leadingIcon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                onLinkPhone()
+                            }
+                        )
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text("Log Out", color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = { Icon(Icons.Filled.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                            onClick = {
+                                menuExpanded = false
+                                onSignOut()
+                            }
+                        )
+                    }
                 }
 
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
-
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "CLMS",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
-
                     Text(
                         text = "Administrator Dashboard",
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
 
-                IconButton(
-                    onClick = {
-                        // Notifications will be added later
+                Box {
+                    IconButton(onClick = onOpenNotifications) {
+                        BadgedBox(
+                            badge = {
+                                if (unreadCount > 0) {
+                                    Badge {
+                                        Text(
+                                            text = "$unreadCount",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.sp,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Notifications,
+                                contentDescription = "Notifications",
+                                tint = Color(0xFF142B4A),
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
-                ) {
-
-                    Icon(
-                        imageVector = Icons.Filled.Notifications,
-                        contentDescription = "Notifications"
-                    )
-                }
-
-                IconButton(
-                    onClick = onLinkPhone
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Settings,
-                        contentDescription = "Set up recovery phone"
-                    )
                 }
             }
         }
 
-
+        // 4 STAT CARDS (Labs, Equipment, Faulty, Under Repair)
         item {
-            TextButton(
-                onClick = onSignOut,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("LOG OUT")
-            }
-        }
-
-        // --------------------------------------------------
-        // WELCOME
-        // --------------------------------------------------
-
-        item {
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                elevation = CardDefaults.cardElevation(
-                    defaultElevation = 3.dp
-                )
-            ) {
-
-                Column(
-                    modifier = Modifier.padding(18.dp)
-                ) {
-
-                    Text(
-                        text = "Welcome, Administrator 👋",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Spacer(
-                        modifier = Modifier.height(6.dp)
-                    )
-
-                    Text(
-                        text = "Monitor laboratories, equipment, faults and maintenance activities from one place."
-                    )
-                }
-            }
-        }
-
-
-        // --------------------------------------------------
-        // STATISTICS TITLE
-        // --------------------------------------------------
-
-        item {
-
-            Text(
-                text = "Equipment Overview",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-
-        // --------------------------------------------------
-        // STATISTICS CARDS
-        // --------------------------------------------------
-
-        item {
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-
                 DashboardStatCard(
-                    title = "Total Labs",
+                    title = "Labs",
                     value = "3",
-                    icon = Icons.Filled.Computer,
+                    icon = Icons.Filled.Place,
+                    containerColor = Color.White,
                     modifier = Modifier.weight(1f)
                 )
-
                 DashboardStatCard(
                     title = "Equipment",
                     value = "120",
                     icon = Icons.Filled.Computer,
+                    containerColor = Color.White,
                     modifier = Modifier.weight(1f)
                 )
-            }
-        }
-
-
-        item {
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-
-                DashboardStatCard(
-                    title = "Working",
-                    value = "94",
-                    icon = Icons.Filled.CheckCircle,
-                    modifier = Modifier.weight(1f)
-                )
-
                 DashboardStatCard(
                     title = "Faulty",
-                    value = "15",
+                    value = "$pendingCount",
                     icon = Icons.Filled.Warning,
+                    containerColor = Color.White,
                     modifier = Modifier.weight(1f)
                 )
-            }
-        }
-
-
-        item {
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-
                 DashboardStatCard(
                     title = "Under Repair",
-                    value = "8",
+                    value = "$inProgressCount",
                     icon = Icons.Filled.Build,
-                    modifier = Modifier.weight(1f)
-                )
-
-                DashboardStatCard(
-                    title = "Retired",
-                    value = "3",
-                    icon = Icons.Filled.Computer,
+                    containerColor = Color.White,
                     modifier = Modifier.weight(1f)
                 )
             }
         }
 
-
-        // --------------------------------------------------
-        // PIE CHART
-        // --------------------------------------------------
-
+        // CHARTS SECTION (Equipment Status & Labs Performance)
         item {
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                elevation = CardDefaults.cardElevation(
-                    defaultElevation = 3.dp
-                )
-            ) {
-
-                Column(
-                    modifier = Modifier.padding(18.dp)
-                ) {
-
-                    Text(
-                        text = "Equipment Condition",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Spacer(
-                        modifier = Modifier.height(15.dp)
-                    )
-
-                    EquipmentPieChart()
-
-                    Spacer(
-                        modifier = Modifier.height(15.dp)
-                    )
-
-                    EquipmentLegend()
-                }
-            }
-        }
-
-
-        // --------------------------------------------------
-        // NOTIFICATIONS
-        // --------------------------------------------------
-
-        item {
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                elevation = CardDefaults.cardElevation(
-                    defaultElevation = 3.dp
-                )
-            ) {
-
-                Column(
-                    modifier = Modifier.padding(18.dp)
-                ) {
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-
-                        Icon(
-                            imageVector = Icons.Filled.Notifications,
-                            contentDescription = null
-                        )
-
-                        Spacer(
-                            modifier = Modifier.width(10.dp)
-                        )
-
-                        Text(
-                            text = "Recent Notifications",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    Spacer(
-                        modifier = Modifier.height(12.dp)
-                    )
-
-                    NotificationRow(
-                        title = "New Fault Report",
-                        message = "PC-023 in Lab 2 has been reported faulty.",
-                        icon = Icons.Filled.Warning
-                    )
-
-                    NotificationRow(
-                        title = "Repair Completed",
-                        message = "PC-014 has been repaired by the technician.",
-                        icon = Icons.Filled.CheckCircle
-                    )
-
-                    NotificationRow(
-                        title = "Maintenance Request",
-                        message = "PC-031 is waiting for technician assignment.",
-                        icon = Icons.Filled.Build
-                    )
-                }
-            }
-        }
-
-
-        // --------------------------------------------------
-        // LABORATORIES
-        // --------------------------------------------------
-
-        item {
-
-            Text(
-                text = "Laboratory Overview",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-
-        item {
-
-            LabOverviewCard(
-                labName = "Lab 1",
-                computers = "40",
-                faulty = "4"
-            )
-        }
-
-
-        item {
-
-            LabOverviewCard(
-                labName = "Lab 2",
-                computers = "40",
-                faulty = "7"
-            )
-        }
-
-
-        item {
-
-            LabOverviewCard(
-                labName = "Lab 3",
-                computers = "40",
-                faulty = "4"
-            )
-        }
-
-
-        // --------------------------------------------------
-        // QUICK ACTIONS
-        // --------------------------------------------------
-
-        item {
-
-            Text(
-                text = "Quick Actions",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-
-        item {
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Equipment Status Card
+                Card(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Start
+                        ) {
+                            Text("Equipment Status", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color(0xFF142B4A))
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(120.dp)) {
+                            EquipmentPieChart()
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("78%", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Color(0xFF142B4A))
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF4CAF50)))
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text("Working", fontSize = 10.sp, color = Color(0xFF64748B))
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFE53935)))
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text("Faulty", fontSize = 10.sp, color = Color(0xFF64748B))
+                            }
+                        }
+                    }
+                }
 
+                // Labs Performance Card
+                Card(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp)
+                    ) {
+                        Text("Labs Performance", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color(0xFF142B4A))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        LabsPerformanceBarChart()
+                    }
+                }
+            }
+        }
+
+        // QUICK MANAGEMENT
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Quick Management",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                TextButton(onClick = onViewReports) {
+                    Text("View All >", color = Color(0xFF2563EB), fontSize = 13.sp)
+                }
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 QuickActionCard(
                     title = "Add Equipment",
-                    icon = Icons.Filled.Add,
+                    icon = Icons.Filled.Computer,
+                    containerColor = Color.White,
                     modifier = Modifier.weight(1f),
-                    onClick = {
-                        onAddEquipment()
-                    }
+                    onClick = onAddEquipment
                 )
-
                 QuickActionCard(
-                    title = "Fault Reports",
-                    icon = Icons.Filled.Warning,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        onReportFault()
-                    }
-                )
-            }
-        }
-
-
-        item {
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-
-                QuickActionCard(
-                    title = "Technicians",
-                    icon = Icons.Filled.People,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        // Technician screen later
-                    }
-                )
-
-                QuickActionCard(
-                    title = "Users",
+                    title = "Manage Users",
                     icon = Icons.Filled.Group,
+                    containerColor = Color.White,
                     modifier = Modifier.weight(1f),
                     onClick = onManageUsers
                 )
+                QuickActionCard(
+                    title = "View Reports",
+                    icon = Icons.Filled.Assessment,
+                    containerColor = Color.White,
+                    modifier = Modifier.weight(1f),
+                    onClick = onViewReports
+                )
             }
         }
 
-
-        // --------------------------------------------------
-        // REPORTS
-        // --------------------------------------------------
+        // RECENT ACTIVITIES
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Recent Activities",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                TextButton(onClick = onViewReports) {
+                    Text("View All >", color = Color(0xFF2563EB), fontSize = 13.sp)
+                }
+            }
+        }
 
         item {
-
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                elevation = CardDefaults.cardElevation(
-                    defaultElevation = 3.dp
-                )
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
-
                 Row(
-                    modifier = Modifier.padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-
-                    Icon(
-                        imageVector = Icons.Filled.Report,
-                        contentDescription = null
-                    )
-
-                    Spacer(
-                        modifier = Modifier.width(12.dp)
-                    )
-
-                    Column(
-                        modifier = Modifier.weight(1f)
+                    Box(
+                        modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(0xFFE8F5E9)),
+                        contentAlignment = Alignment.Center
                     ) {
-
-                        Text(
-                            text = "Reports",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Text(
-                            text = "Generate equipment and maintenance reports."
-                        )
+                        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = Color(0xFF16A34A), modifier = Modifier.size(16.dp))
                     }
-
-                    TextButton(
-                        onClick = {
-                            // Reports screen later
-                        }
-                    ) {
-
-                        Text("VIEW")
+                    Column {
+                        Text(text = "Repair completed for #CLMS-005", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFF142B4A))
+                        Text(text = "1 hour ago", fontSize = 11.sp, color = Color(0xFF64748B))
                     }
                 }
             }
         }
+
+        // RECENT FAULT REPORTS & ASSIGNMENT SECTION
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Fault Reports & Technician Assignment",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                TextButton(onClick = onReportFault) {
+                    Text("+ New Report")
+                }
+            }
+        }
+
+        if (faultReports.isEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(
+                        text = "No fault reports logged in system yet.",
+                        modifier = Modifier.padding(20.dp),
+                        color = Color.Gray
+                    )
+                }
+            }
+        } else {
+            items(faultReports.take(6).size) { index ->
+                val report = faultReports[index]
+                FaultReportItemCard(
+                    report = report,
+                    isAdminView = true,
+                    onAssignTechnician = { selectedReportForAssign = report },
+                    onViewDetails = { selectedReportForDetail = report }
+                )
+            }
+        }
     }
+
+    // ASSIGN TECHNICIAN DIALOG
+    selectedReportForAssign?.let { report ->
+        AssignTechnicianDialog(
+            report = report,
+            technicians = technicians,
+            onDismiss = { selectedReportForAssign = null },
+            onAssign = { techUid, techName ->
+                db.collection("fault_reports").document(report.id)
+                    .update(
+                        mapOf(
+                            "assignedTechnicianUid" to techUid,
+                            "assignedTechnicianName" to techName,
+                            "assignedDate" to FaultReportStatus.getCurrentFormattedDate(),
+                            "status" to FaultReportStatus.ASSIGNED,
+                            "updatedDate" to FaultReportStatus.getCurrentFormattedDate()
+                        )
+                    )
+                    .addOnSuccessListener {
+                        selectedReportForAssign = null
+                        assignStatusMessage = "Assigned ${report.computerLabel} to Technician $techName successfully!"
+                    }
+            }
+        )
+    }
+
+    // DETAIL DIALOG
+    selectedReportForDetail?.let { report ->
+        ReportDetailDialog(
+            report = report,
+            onDismiss = { selectedReportForDetail = null }
+        )
+    }
+  }
 }
 
 
@@ -1370,39 +2199,59 @@ fun DashboardStatCard(
     title: String,
     value: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
+    containerColor: Color = Color.White,
     modifier: Modifier = Modifier
 ) {
-
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 2.dp
-        )
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-
         Column(
-            modifier = Modifier.padding(15.dp)
+            modifier = Modifier.padding(16.dp)
         ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFECFDF5)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = Color(0xFF2563EB), // Forest Green
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF38BDF8)) // Lime Green
+                )
+            }
 
-            Icon(
-                imageVector = icon,
-                contentDescription = null
-            )
-
-            Spacer(
-                modifier = Modifier.height(8.dp)
-            )
+            Spacer(modifier = Modifier.height(10.dp))
 
             Text(
                 text = value,
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF142B4A) // Dark Green
             )
 
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodySmall
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFF64748B), // Slate Grey
+                fontWeight = FontWeight.Medium
             )
         }
     }
@@ -1524,6 +2373,36 @@ fun EquipmentLegend() {
             color = Color(0xFF757575),
             label = "Retired — 3"
         )
+    }
+}
+
+@Composable
+fun LabsPerformanceBarChart() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(110.dp),
+        horizontalArrangement = Arrangement.SpaceAround,
+        verticalAlignment = Alignment.Bottom
+    ) {
+        LabBarColumn(labName = "Lab1", heightFraction = 0.8f, color = Color(0xFF2563EB))
+        LabBarColumn(labName = "Lab2", heightFraction = 0.95f, color = Color(0xFF2563EB))
+        LabBarColumn(labName = "Lab3", heightFraction = 0.7f, color = Color(0xFF2563EB))
+    }
+}
+
+@Composable
+fun LabBarColumn(labName: String, heightFraction: Float, color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+        Box(
+            modifier = Modifier
+                .width(28.dp)
+                .height((85 * heightFraction).dp)
+                .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                .background(color)
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(text = labName, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Color(0xFF64748B))
     }
 }
 
@@ -1662,45 +2541,51 @@ fun LabOverviewCard(
 fun QuickActionCard(
     title: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
+    containerColor: Color = Color.White,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 2.dp
-        ),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         onClick = onClick
     ) {
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFECFDF5)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color(0xFF2563EB), // Forest Green
+                    modifier = Modifier.size(24.dp)
+                )
+            }
 
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(30.dp)
-            )
-
-            Spacer(
-                modifier = Modifier.height(8.dp)
-            )
+            Spacer(modifier = Modifier.height(10.dp))
 
             Text(
                 text = title,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF142B4A) // Dark Green
             )
         }
     }
 }
 // --------------------------------------------------
-// REPORT FAULT SCREEN
+// REPORT FAULT SCREEN (PHOTOGRAPHIC FAULT REPORTING)
 // --------------------------------------------------
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1708,365 +2593,570 @@ fun QuickActionCard(
 fun ReportFaultScreen(
     onBack: () -> Unit
 ) {
+    val auth = remember { FirebaseAuth.getInstance() }
+    val db = remember { FirebaseFirestore.getInstance() }
+    val currentUser = auth.currentUser
 
-    var lab by remember { mutableStateOf("") }
+    var userProfile by remember { mutableStateOf<ClmsUserProfile?>(null) }
+    var lab by remember { mutableStateOf("Lab 1") }
+    var computerNumber by remember { mutableStateOf("") }
+    var problemType by remember { mutableStateOf("Hardware problem") }
+    var description by remember { mutableStateOf("") }
+    var priority by remember { mutableStateOf("Medium") }
+    var reportedDate by remember { mutableStateOf(FaultReportStatus.getCurrentFormattedDate()) }
+    
+    // Photograph Attachments (URIs)
+    val photoUris = remember { mutableStateListOf<android.net.Uri>() }
 
-    var computerNumber by remember {
-        mutableStateOf("")
-    }
+    var labExpanded by remember { mutableStateOf(false) }
+    var problemExpanded by remember { mutableStateOf(false) }
+    var priorityExpanded by remember { mutableStateOf(false) }
 
-    var problemType by remember {
-        mutableStateOf("")
-    }
+    var isSubmitting by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var isSuccess by remember { mutableStateOf(false) }
+    var generatedRefNumber by remember { mutableStateOf("") }
 
-    var description by remember {
-        mutableStateOf("")
-    }
+    val labs = listOf("Lab 1", "Lab 2", "Lab 3", "Hardware Lab", "Network Lab")
+    val problemTypes = listOf("Hardware problem", "Software problem", "Network problem", "Power problem", "Unknown/Not sure")
+    val priorities = listOf("Low", "Medium", "High", "Critical")
 
-    var priority by remember {
-        mutableStateOf("")
-    }
-
-
-    var labExpanded by remember {
-        mutableStateOf(false)
-    }
-
-    var problemExpanded by remember {
-        mutableStateOf(false)
-    }
-
-    var priorityExpanded by remember {
-        mutableStateOf(false)
-    }
-
-
-    var message by remember {
-        mutableStateOf("")
-    }
-
-
-    val labs = listOf(
-        "Lab 1",
-        "Lab 2",
-        "Lab 3"
+    val commonSymptoms = listOf(
+        "Computer cannot start",
+        "Computer displays an error message",
+        "Screen is blank",
+        "Computer is very slow",
+        "Keyboard is not responding",
+        "Mouse is not working",
+        "No internet connection",
+        "Computer keeps restarting",
+        "Unusual noise from computer",
+        "Physical damage",
+        "Other/Not sure"
     )
 
-    val problemTypes = listOf(
-        "Hardware",
-        "Software",
-        "Network",
-        "Power"
-    )
+    // Gallery Picker Launcher
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetMultipleContents()
+    ) { uris ->
+        photoUris.addAll(uris)
+    }
 
-    val priorities = listOf(
-        "Low",
-        "Medium",
-        "High"
-    )
+    // Camera Capture Launcher
+    var cameraImageUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val cameraIntentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK && cameraImageUri != null) {
+            photoUris.add(cameraImageUri!!)
+        }
+    }
 
+    val context = LocalContext.current
+
+    // Fetch Attendant Profile
+    LaunchedEffect(currentUser?.uid) {
+        val uid = currentUser?.uid
+        if (uid != null) {
+            db.collection("users").document(uid).get()
+                .addOnSuccessListener { doc ->
+                    if (doc.exists()) {
+                        userProfile = ClmsUserProfile(
+                            uid = doc.id,
+                            fullName = doc.getString("fullName") ?: "",
+                            email = doc.getString("email") ?: currentUser.email ?: "",
+                            phoneNumber = doc.getString("phoneNumber") ?: "",
+                            role = doc.getString("role") ?: "Lab Attendant"
+                        )
+                    }
+                }
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
-
-        horizontalAlignment = Alignment.CenterHorizontally
+            .verticalScroll(rememberScrollState())
+            .background(Color(0xFFF4F7FB))
+            .padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-
-        Text(
-            text = "Report a Fault",
-            style = MaterialTheme.typography.headlineMedium
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-
-        // LAB DROPDOWN
-        ExposedDropdownMenuBox(
-            expanded = labExpanded,
-
-            onExpandedChange = {
-                labExpanded = !labExpanded
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-
-            OutlinedTextField(
-                value = lab,
-
-                onValueChange = {},
-
-                readOnly = true,
-
-                label = {
-                    Text("Lab")
-                },
-
-                trailingIcon = {
-                    ExposedDropdownMenuDefaults.TrailingIcon(
-                        expanded = labExpanded
-                    )
-                },
-
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .menuAnchor()
-            )
-
-
-            ExposedDropdownMenu(
-                expanded = labExpanded,
-
-                onDismissRequest = {
-                    labExpanded = false
-                }
-            ) {
-
-                labs.forEach { selectedLab ->
-
-                    DropdownMenuItem(
-
-                        text = {
-                            Text(selectedLab)
-                        },
-
-                        onClick = {
-
-                            lab = selectedLab
-
-                            labExpanded = false
-                        }
-                    )
-                }
+            IconButton(onClick = onBack) {
+                Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
             }
+            Text(
+                text = "Photographic Fault Reporting",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+                color = Color(0xFF142B4A)
+            )
         }
 
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-
-        // COMPUTER NUMBER
-        OutlinedTextField(
-            value = computerNumber,
-
-            onValueChange = {
-                computerNumber = it
-            },
-
-            label = {
-                Text("Computer Number")
-            },
-
-            modifier = Modifier.fillMaxWidth()
-        )
-
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-
-        // PROBLEM TYPE
-        ExposedDropdownMenuBox(
-            expanded = problemExpanded,
-
-            onExpandedChange = {
-                problemExpanded = !problemExpanded
-            }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-
-            OutlinedTextField(
-                value = problemType,
-
-                onValueChange = {},
-
-                readOnly = true,
-
-                label = {
-                    Text("Problem Type")
-                },
-
-                trailingIcon = {
-
-                    ExposedDropdownMenuDefaults.TrailingIcon(
-                        expanded = problemExpanded
-                    )
-                },
-
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .menuAnchor()
-            )
-
-
-            ExposedDropdownMenu(
-                expanded = problemExpanded,
-
-                onDismissRequest = {
-                    problemExpanded = false
-                }
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                Text(
+                    text = "Report Faulty Computer / Equipment",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF142B4A)
+                )
 
-                problemTypes.forEach { type ->
-
-                    DropdownMenuItem(
-
-                        text = {
-                            Text(type)
-                        },
-
-                        onClick = {
-
-                            problemType = type
-
-                            problemExpanded = false
+                if (message.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSuccess) Color(0xFFEFF6FF) else Color(0xFFFEF2F2),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = message,
+                                color = if (isSuccess) Color(0xFF1E40AF) else Color(0xFFDC2626),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.sp
+                            )
+                            if (generatedRefNumber.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Reference Number: $generatedRefNumber",
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF142B4A),
+                                    fontSize = 12.sp
+                                )
+                            }
                         }
-                    )
+                    }
                 }
-            }
-        }
 
+                // Computer Label / Name
+                OutlinedTextField(
+                    value = computerNumber,
+                    onValueChange = {
+                        computerNumber = it
+                        message = ""
+                    },
+                    label = { Text("Computer Label / Asset Tag (e.g. PC-LAB1-05)") },
+                    leadingIcon = { Icon(Icons.Filled.Computer, contentDescription = null, tint = Color(0xFF2563EB)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-
-        // DESCRIPTION
-        OutlinedTextField(
-
-            value = description,
-
-            onValueChange = {
-                description = it
-            },
-
-            label = {
-                Text("Describe the problem")
-            },
-
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(120.dp)
-        )
-
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-
-        // PRIORITY
-        ExposedDropdownMenuBox(
-
-            expanded = priorityExpanded,
-
-            onExpandedChange = {
-                priorityExpanded = !priorityExpanded
-            }
-        ) {
-
-            OutlinedTextField(
-
-                value = priority,
-
-                onValueChange = {},
-
-                readOnly = true,
-
-                label = {
-                    Text("Priority")
-                },
-
-                trailingIcon = {
-
-                    ExposedDropdownMenuDefaults.TrailingIcon(
-                        expanded = priorityExpanded
-                    )
-                },
-
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .menuAnchor()
-            )
-
-
-            ExposedDropdownMenu(
-
-                expanded = priorityExpanded,
-
-                onDismissRequest = {
-                    priorityExpanded = false
-                }
-            ) {
-
-                priorities.forEach { selectedPriority ->
-
-                    DropdownMenuItem(
-
-                        text = {
-                            Text(selectedPriority)
-                        },
-
-                        onClick = {
-
-                            priority = selectedPriority
-
-                            priorityExpanded = false
-                        }
-                    )
-                }
-            }
-        }
-
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-
-        // SUBMIT
-        Button(
-
-            onClick = {
-
-                if (
-                    lab.isNotEmpty() &&
-                    computerNumber.isNotEmpty() &&
-                    problemType.isNotEmpty() &&
-                    description.isNotEmpty() &&
-                    priority.isNotEmpty()
+                // Lab Dropdown
+                ExposedDropdownMenuBox(
+                    expanded = labExpanded,
+                    onExpandedChange = { labExpanded = !labExpanded }
                 ) {
+                    OutlinedTextField(
+                        value = lab,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Laboratory Room") },
+                        leadingIcon = { Icon(Icons.Filled.Place, contentDescription = null, tint = Color(0xFF2563EB)) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = labExpanded) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                    )
 
-                    message =
-                        "Fault report submitted successfully!"
-
-                } else {
-
-                    message =
-                        "Please fill in all fields."
+                    ExposedDropdownMenu(
+                        expanded = labExpanded,
+                        onDismissRequest = { labExpanded = false }
+                    ) {
+                        labs.forEach { selectedLab ->
+                            DropdownMenuItem(
+                                text = { Text(selectedLab) },
+                                onClick = {
+                                    lab = selectedLab
+                                    labExpanded = false
+                                }
+                            )
+                        }
+                    }
                 }
-            },
 
-            modifier = Modifier.fillMaxWidth()
-        ) {
+                // Problem Category / Type
+                ExposedDropdownMenuBox(
+                    expanded = problemExpanded,
+                    onExpandedChange = { problemExpanded = !problemExpanded }
+                ) {
+                    OutlinedTextField(
+                        value = problemType,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Fault Category") },
+                        leadingIcon = { Icon(Icons.Filled.Warning, contentDescription = null, tint = Color(0xFF2563EB)) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = problemExpanded) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                    )
 
-            Text("SUBMIT REPORT")
-        }
+                    ExposedDropdownMenu(
+                        expanded = problemExpanded,
+                        onDismissRequest = { problemExpanded = false }
+                    ) {
+                        problemTypes.forEach { type ->
+                            DropdownMenuItem(
+                                text = { Text(type) },
+                                onClick = {
+                                    problemType = type
+                                    problemExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
 
+                // Priority Dropdown
+                ExposedDropdownMenuBox(
+                    expanded = priorityExpanded,
+                    onExpandedChange = { priorityExpanded = !priorityExpanded }
+                ) {
+                    OutlinedTextField(
+                        value = priority,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Fault Priority Level") },
+                        leadingIcon = { Icon(Icons.Filled.Schedule, contentDescription = null, tint = Color(0xFF2563EB)) },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = priorityExpanded) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                    )
 
-        Spacer(modifier = Modifier.height(10.dp))
+                    ExposedDropdownMenu(
+                        expanded = priorityExpanded,
+                        onDismissRequest = { priorityExpanded = false }
+                    ) {
+                        priorities.forEach { p ->
+                            DropdownMenuItem(
+                                text = { Text(p) },
+                                onClick = {
+                                    priority = p
+                                    priorityExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
 
+                // Date
+                OutlinedTextField(
+                    value = reportedDate,
+                    onValueChange = { reportedDate = it },
+                    label = { Text("Date & Time Reported") },
+                    leadingIcon = { Icon(Icons.Filled.DateRange, contentDescription = null, tint = Color(0xFF2563EB)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
 
-        Text(
-            text = message
-        )
+                // PHOTOGRAPH ATTACHMENTS SECTION
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Photograph Attachments (${photoUris.size} attached)",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = Color(0xFF142B4A)
+                    )
+                    Text(
+                        text = "Take a photo of the computer, error messages, or physical damage to help technicians diagnose the issue.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF64748B)
+                    )
 
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                try {
+                                    val photoFile = java.io.File(context.cacheDir, "fault_${System.currentTimeMillis()}.jpg")
+                                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                                        context,
+                                        "${context.packageName}.fileprovider",
+                                        photoFile
+                                    )
+                                    cameraImageUri = uri
+                                    val intent = android.content.Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                                        putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+                                    }
+                                    val resolveInfos = context.packageManager.queryIntentActivities(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+                                    for (resolveInfo in resolveInfos) {
+                                        val packageName = resolveInfo.activityInfo.packageName
+                                        context.grantUriPermission(packageName, uri, android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION or android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    intent.addFlags(android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION or android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    cameraIntentLauncher.launch(intent)
+                                } catch (e: Exception) {
+                                    message = "Could not launch camera: ${e.localizedMessage}"
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+                        ) {
+                            Icon(Icons.Filled.Computer, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Take Photo", fontSize = 12.sp)
+                        }
 
-        Spacer(modifier = Modifier.height(10.dp))
+                        Button(
+                            onClick = {
+                                galleryLauncher.launch("image/*")
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF142B4A))
+                        ) {
+                            Icon(Icons.Filled.Category, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Upload Gallery", fontSize = 12.sp)
+                        }
+                    }
 
+                    if (photoUris.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            photoUris.forEachIndexed { index, uri ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(70.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0xFFE2E8F0)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("Photo ${index + 1}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF142B4A))
+                                    IconButton(
+                                        onClick = { photoUris.removeAt(index) },
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(24.dp)
+                                    ) {
+                                        Icon(Icons.Filled.Close, contentDescription = "Remove", tint = Color.Red, modifier = Modifier.size(14.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
 
-        TextButton(
-            onClick = {
-                onBack()
+                // INTELLIGENT FAULT DESCRIPTION ASSISTANCE (SYMPTOM CHIPS & AI HELPER)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Help Describe the Fault (Select Common Symptoms):",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = Color(0xFF142B4A)
+                    )
+
+                    // Wrap layout chips for symptoms
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        commonSymptoms.chunked(2).forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                rowItems.forEach { symptom ->
+                                    val isSelected = description.contains(symptom, ignoreCase = true)
+                                    FilterChip(
+                                        selected = isSelected,
+                                        onClick = {
+                                            description = if (isSelected) {
+                                                description.replace(symptom, "").trim()
+                                            } else {
+                                                if (description.isBlank()) symptom else "$description; $symptom"
+                                            }
+                                        },
+                                        label = { Text(symptom, fontSize = 11.sp) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                if (rowItems.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+
+                    // AI Assistant Helper Button
+                    OutlinedButton(
+                        onClick = {
+                            val detectedSummary = buildString {
+                                append("Detected Fault Category: $problemType. ")
+                                if (photoUris.isNotEmpty()) {
+                                    append("(${photoUris.size} photograph(s) attached for technician visual verification). ")
+                                }
+                                if (description.isNotBlank()) {
+                                    append("Symptoms noted: $description.")
+                                } else {
+                                    append("Computer requires technician inspection.")
+                                }
+                            }
+                            description = detectedSummary
+                            message = "✓ AI Assistant generated preliminary summary. Technician will verify."
+                            isSuccess = true
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Filled.Assessment, contentDescription = null, tint = Color(0xFF2563EB), modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("🤖 AI Assistant: Summarize Symptoms & Photos", fontSize = 12.sp, color = Color(0xFF2563EB), fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                // Description Field
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = {
+                        description = it
+                        message = ""
+                    },
+                    label = { Text("Fault Description / Additional Details") },
+                    placeholder = { Text("Describe what is wrong, error messages, or physical issues...") },
+                    leadingIcon = { Icon(Icons.Filled.Description, contentDescription = null, tint = Color(0xFF2563EB)) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(110.dp)
+                )
+
+                // Submit Button
+                Button(
+                    onClick = {
+                        val activeUser = auth.currentUser
+                        if (activeUser == null) {
+                            message = "You are not currently signed in. Please sign in to submit a fault report."
+                            isSuccess = false
+                        } else if (computerNumber.isBlank()) {
+                            message = "Please enter the Computer Label / Asset Tag (e.g. PC-LAB1-05)."
+                            isSuccess = false
+                        } else if (description.isBlank()) {
+                            message = "Please enter a description or select symptoms of the problem."
+                            isSuccess = false
+                        } else {
+                            isSubmitting = true
+                            message = ""
+
+                            val refNum = "CLMS-FR-${java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.getDefault()).format(java.util.Date())}-${(1000..9999).random()}"
+                            generatedRefNumber = refNum
+
+                            val photoStringList = photoUris.map { it.toString() }
+                            saveReportToFirestore(
+                                db = db,
+                                auth = auth,
+                                userProfile = userProfile,
+                                computerNumber = computerNumber,
+                                lab = lab,
+                                problemType = problemType,
+                                description = description,
+                                priority = priority,
+                                reportedDate = reportedDate,
+                                refNumber = refNum,
+                                photoUrls = photoStringList,
+                                onComplete = { success, msg ->
+                                    isSubmitting = false
+                                    isSuccess = success
+                                    message = msg
+                                    if (success) {
+                                        computerNumber = ""
+                                        description = ""
+                                        photoUris.clear()
+                                    }
+                                }
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp),
+                    enabled = !isSubmitting,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    if (isSubmitting) {
+                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Submitting Report...")
+                    } else {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("SUBMIT PHOTOGRAPHIC FAULT REPORT", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
+                }
             }
-        ) {
-
-            Text("Back to Dashboard")
         }
     }
+}
+
+// Helper function to save report to Firestore
+fun saveReportToFirestore(
+    db: FirebaseFirestore,
+    auth: FirebaseAuth,
+    userProfile: ClmsUserProfile?,
+    computerNumber: String,
+    lab: String,
+    problemType: String,
+    description: String,
+    priority: String,
+    reportedDate: String,
+    refNumber: String,
+    photoUrls: List<String>,
+    onComplete: (Boolean, String) -> Unit
+) {
+    val activeUser = auth.currentUser
+    val reportData = hashMapOf(
+        "referenceNumber" to refNumber,
+        "computerLabel" to computerNumber.trim(),
+        "lab" to lab.trim(),
+        "problemType" to problemType.trim(),
+        "description" to description.trim(),
+        "priority" to priority.trim(),
+        "reportedBy" to (userProfile?.fullName?.ifBlank { null } ?: activeUser?.email ?: "Lab Attendant"),
+        "reportedByEmail" to (activeUser?.email ?: ""),
+        "reportedByUid" to (activeUser?.uid ?: ""),
+        "reportedDate" to reportedDate.ifBlank { FaultReportStatus.getCurrentFormattedDate() },
+        "status" to FaultReportStatus.PENDING_ASSIGNMENT,
+        "assignedTechnicianUid" to "",
+        "assignedTechnicianName" to "",
+        "assignedDate" to "",
+        "problemIdentified" to "",
+        "partsFixed" to "",
+        "repairNotes" to "",
+        "completionDate" to "",
+        "updatedDate" to FaultReportStatus.getCurrentFormattedDate(),
+        "photoUrls" to photoUrls
+    )
+
+    db.collection("fault_reports")
+        .add(reportData)
+        .addOnSuccessListener {
+            onComplete(true, "✓ Photographic fault report submitted successfully! Reference #: $refNumber. Notified Administrator.")
+        }
+        .addOnFailureListener { err ->
+            val errText = err.localizedMessage ?: err.message ?: ""
+            val msg = if (errText.contains("permission", ignoreCase = true) || errText.contains("PERMISSION_DENIED", ignoreCase = true)) {
+                "Permission Denied: Firebase Firestore Security Rules denied access. Please update Firestore Rules in Firebase Console."
+            } else {
+                "Could not submit fault report: $errText"
+            }
+            onComplete(false, msg)
+        }
 }
 
 
@@ -2697,14 +3787,6 @@ fun LinkRecoveryPhoneScreen(
 // USER MANAGEMENT AND REGISTRATION
 // --------------------------------------------------
 
-data class ClmsUserProfile(
-    val uid: String = "",
-    val fullName: String = "",
-    val email: String = "",
-    val phoneNumber: String = "",
-    val role: String = "Lab Attendant"
-)
-
 private const val CLMS_SECONDARY_AUTH_APP = "CLMSUserRegistration"
 
 private fun getClmsSecondaryAuth(context: Context): FirebaseAuth {
@@ -2799,7 +3881,7 @@ fun UserManagementScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .background(Color(0xFFF5F7FA))
+            .background(Color(0xFFF4F7FB))
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -3034,3 +4116,30 @@ fun UserManagementScreen(
         }
     }
 }
+
+// --------------------------------------------------
+// ADMINISTRATOR REPORTS
+// Reads the existing fault_reports collection and exports CSV.
+// --------------------------------------------------
+
+private data class AdminReportRow(
+    val id: String,
+    val computerLabel: String,
+    val lab: String,
+    val problemType: String,
+    val description: String,
+    val reportedBy: String,
+    val reportedDate: String,
+    val status: String,
+    val technician: String,
+    val problemIdentified: String,
+    val partsFixed: String,
+    val repairNotes: String,
+    val completionDate: String
+)
+
+private fun csvEscape(value: String): String =
+    "\"" + value.replace("\"", "\"\"").replace("\r", " ").replace("\n", " ") + "\""
+
+
+ 
